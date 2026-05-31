@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user, get_db
@@ -6,7 +6,11 @@ from app.core.guards import require_role
 from app.models.enums import UserRole
 from app.models.user import User
 from app.schemas.employer import EmployerProfileResponse, EmployerProfileUpsert
-from app.services.employers import get_employer_profile_by_id, get_employer_profile_by_user_id, upsert_employer_profile
+from app.services.employers import (
+    get_employer_profile_by_id,
+    get_employer_profile_by_user_id,
+    upsert_employer_profile,
+)
 
 router = APIRouter(prefix="/employers", tags=["employers"])
 

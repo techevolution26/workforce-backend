@@ -1,18 +1,16 @@
-from decimal import Decimal
 from datetime import time
+from decimal import Decimal
 
 from pydantic import BaseModel, Field
 
-from app.models.enums import VerificationStatus
 
+class SkillSummary(BaseModel):
+    id: int
+    name: str
+    category: str
 
-class WorkerProfileUpsert(BaseModel):
-    bio: str | None = None
-    years_experience: int | None = Field(default=None, ge=0, le=60)
-    location_text: str | None = Field(default=None, max_length=255)
-    hourly_expected_rate: Decimal | None = Field(default=None, ge=0)
-    availability_status: str = Field(default="available", max_length=40)
-    profile_photo_url: str | None = Field(default=None, max_length=512)
+    class Config:
+        from_attributes = True
 
 
 class WorkerSkillCreate(BaseModel):
@@ -34,6 +32,7 @@ class WorkerSkillResponse(BaseModel):
     skill_id: int
     years_experience: int | None
     experience_level: int | None
+    skill: SkillSummary | None = None
 
     class Config:
         from_attributes = True
@@ -49,6 +48,15 @@ class AvailabilityBlockResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class WorkerProfileUpsert(BaseModel):
+    bio: str | None = None
+    years_experience: int | None = Field(default=None, ge=0, le=60)
+    location_text: str | None = Field(default=None, max_length=255)
+    hourly_expected_rate: Decimal | None = Field(default=None, ge=0)
+    availability_status: str = Field(default="available", max_length=40)
+    profile_photo_url: str | None = Field(default=None, max_length=512)
 
 
 class WorkerProfileResponse(BaseModel):

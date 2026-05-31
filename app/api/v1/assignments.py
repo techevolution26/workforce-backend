@@ -7,7 +7,9 @@ from app.models.enums import AssignmentStatus, UserRole
 from app.models.job_assignment import JobAssignment
 from app.models.user import User
 from app.schemas.assignment import AssignmentResponse
-from app.services.assignments import cancel_assignment, complete_assignment, accept_assignment, reject_assignment
+from app.services.assignments import cancel_assignment, complete_assignment, accept_assignment, list_assignments_for_employer, list_assignments_for_worker, reject_assignment
+from app.services.employers import get_employer_profile_by_user_id
+from app.services.workers import get_worker_profile_by_user_id
 
 router = APIRouter(prefix="/assignments", tags=["assignments"])
 
@@ -18,6 +20,25 @@ def _get_assignment_or_404(db: Session, assignment_id: int) -> JobAssignment:
         raise HTTPException(status_code=404, detail="Assignment not found")
     return assignment
 
+
+@router.get("/me", response_model=list[AssignmentResponse])
+def my_assignments(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if current_user.role == UserRole.WORKER:
+        worker_profile = get_worker_profile_by_user_id(db, current_user.id)
+        if worker_profile is None:
+            raise HTTPException(status_code=404, detail="Worker profile not found")
+        return list_assignments_for_worker(db, worker_profile.id)
+
+    if current_user.role == UserRole.EMPLOYER:
+        employer_profile = get_employer_profile_by_user_id(db, current_user.id)
+        if employer_profile is None:
+            raise HTTPException(status_code=404, detail="Employer profile not found")
+        return list_assignments_for_employer(db, employer_profile.id)
+
+    return []
 
 @router.post("/{assignment_id}/accept", response_model=AssignmentResponse)
 def accept_my_assignment(

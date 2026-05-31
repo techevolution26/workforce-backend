@@ -13,9 +13,7 @@ register_exception_handlers(app)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-    ],
+    allow_origins=["http://localhost:3000"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -26,14 +24,21 @@ app.include_router(api_router)
 
 @app.get("/")
 def root():
-    return {
-        "message": "Workforce Marketplace API is running",
-        "docs": "/docs",
-        "health": "/health",
-        "api_prefix": "/api/v1",
-    }
+    return {"message": "Workforce Marketplace API is running"}
 
 
 @app.get("/health")
 def health_check():
     return {"status": "ok"}
+
+
+@app.get("/debug/routes")
+def debug_routes():
+    return [
+        {
+            "path": route.path,
+            "name": route.name,
+            "methods": sorted(list(route.methods or [])),
+        }
+        for route in app.routes
+    ]

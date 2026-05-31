@@ -4,7 +4,10 @@ from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user, get_db
 from app.core.security import create_access_token, hash_password, verify_password
+from app.models.employer_profile import EmployerProfile
+from app.models.enums import UserRole
 from app.models.user import User
+from app.models.worker_profile import WorkerProfile
 from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse, UserResponse
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -32,10 +35,17 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     db.add(user)
 
     try:
+        db.flush()
+
+        if user.role == UserRole.WORKER:
+            db.add(WorkerProfile(user_id=user.id))
+        elif user.role == UserRole.EMPLOYER:
+            db.add(EmployerProfile(user_id=user.id))
+
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=400, detail="User already exists")
+        raise HTTPException(status_code=400, detail="Registration failed")
 
     db.refresh(user)
     return user
