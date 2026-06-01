@@ -1,6 +1,9 @@
 from enum import Enum
 
 
+class AssignmentSource(str, Enum):
+    APPLICATION = "application"
+    INVITATION = "invitation"
 class UserRole(str, Enum):
     WORKER = "worker"
     EMPLOYER = "employer"
@@ -34,6 +37,7 @@ class AssignmentStatus(str, Enum):
     ACCEPTED = "accepted"
     REJECTED = "rejected"
     CANCELLED = "cancelled"
+    IN_PROGRESS = "in-progress"
     COMPLETED = "completed"
 
 

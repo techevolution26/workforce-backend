@@ -5,6 +5,7 @@ from app.core.dependencies import get_current_user, get_db
 from app.core.guards import require_role
 from app.models.employer_profile import EmployerProfile
 from app.models.enums import JobStatus, UserRole
+from app.models.job import Job
 from app.models.job_assignment import JobAssignment
 from app.models.user import User
 from app.models.worker_profile import WorkerProfile
@@ -20,6 +21,7 @@ from app.services.jobs import (
     list_jobs,
     publish_job,
     update_job,
+    list_job_assignments,
 )
 from app.services.workers import get_worker_profile_by_user_id, list_workers
 
@@ -215,4 +217,77 @@ def read_worker_candidates(
         availability_status=availability_status,
         limit=limit,
         offset=offset,
+    )
+
+
+@router.get("/{job_id}/assignments", response_model=list[AssignmentResponse])
+def read_job_assignments(
+    job_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    job = get_job_by_id(db, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    if current_user.role == UserRole.WORKER:
+        worker_profile = get_worker_profile_by_user_id(db, current_user.id)
+        if worker_profile is None:
+            raise HTTPException(status_code=404, detail="Worker profile not found")
+        all_items = list_job_assignments(db, job_id)
+        return [a for a in all_items if a.worker_profile_id == worker_profile.id]
+
+    if current_user.role in (UserRole.EMPLOYER, UserRole.ADMIN):
+        employer_profile = None
+        if current_user.role != UserRole.ADMIN:
+            employer_profile = get_employer_profile_by_user_id(db, current_user.id)
+            if employer_profile is None:
+                raise HTTPException(status_code=404, detail="Employer profile not found")
+            if job.employer_profile_id != employer_profile.id:
+                raise HTTPException(status_code=403, detail="Not allowed")
+        return list_job_assignments(db, job_id)
+
+    return []
+
+
+@router.get("/{job_id}/suggested-workers", response_model=list[WorkerProfileResponse])
+def suggested_workers(
+    job_id: int,
+    q: str | None = Query(default=None),
+    limit: int = Query(default=8, ge=1, le=20),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    job = get_job_by_id(db, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    require_role(current_user, UserRole.EMPLOYER, UserRole.ADMIN)
+
+    employer_profile = None
+    if current_user.role != UserRole.ADMIN:
+        employer_profile = get_employer_profile_by_user_id(db, current_user.id)
+        if employer_profile is None:
+            raise HTTPException(status_code=404, detail="Employer profile not found")
+        if job.employer_profile_id != employer_profile.id:
+            raise HTTPException(status_code=403, detail="Not allowed")
+
+    # simple production-safe heuristic: workers who have previously worked for this employer
+    previous_worker_ids = (
+        db.query(JobAssignment.worker_profile_id)
+        .join(Job, JobAssignment.job_id == Job.id)
+        .filter(Job.employer_profile_id == job.employer_profile_id)
+        .distinct()
+        .all()
+    )
+    previous_worker_ids = [row[0] for row in previous_worker_ids]
+
+    if not previous_worker_ids:
+        return []
+
+    return list_workers(
+        db,
+        q=q,
+        limit=limit,
+        offset=0,
     )

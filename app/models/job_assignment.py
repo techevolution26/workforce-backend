@@ -4,7 +4,7 @@ from sqlalchemy import DateTime, Enum as SAEnum, ForeignKey, Integer, UniqueCons
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
-from app.models.enums import AssignmentStatus
+from app.models.enums import AssignmentSource, AssignmentStatus
 
 
 class JobAssignment(Base):
@@ -38,6 +38,12 @@ class JobAssignment(Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    source: Mapped[AssignmentSource] = mapped_column(
+    SAEnum(AssignmentSource, name="assignment_source"),
+    nullable=False,
+    default=AssignmentSource.APPLICATION,
+    index=True,
+)
 
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

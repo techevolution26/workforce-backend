@@ -10,8 +10,10 @@ from app.core.exceptions import AppConflictError, AppNotFoundError, AppValidatio
 from app.models.employer_profile import EmployerProfile
 from app.models.enums import JobStatus
 from app.models.job import Job
+from app.models.job_assignment import JobAssignment
 from app.models.job_required_skill import JobRequiredSkill
 from app.models.skill import Skill
+from app.models.worker_profile import WorkerProfile
 
 
 ALLOWED_JOB_TRANSITIONS: dict[JobStatus, set[JobStatus]] = {
@@ -183,3 +185,16 @@ def cancel_job(db: Session, job: Job) -> Job:
         db.refresh(job)
 
     return job
+
+
+def list_job_assignments(db: Session, job_id: int) -> list[JobAssignment]:
+    stmt = (
+        select(JobAssignment)
+        .where(JobAssignment.job_id == job_id)
+        .options(
+            selectinload(JobAssignment.job),
+            selectinload(JobAssignment.worker_profile).selectinload(WorkerProfile.user),
+        )
+        .order_by(JobAssignment.id.desc())
+    )
+    return list(db.execute(stmt).scalars().all())
