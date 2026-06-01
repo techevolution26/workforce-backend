@@ -33,6 +33,7 @@ router = APIRouter(prefix="/workers", tags=["workers"])
 
 @router.get("", response_model=list[WorkerProfileResponse])
 def read_workers(
+    q: str | None = Query(default=None),
     skill_id: int | None = Query(default=None),
     location_text: str | None = Query(default=None),
     availability_status: str | None = Query(default=None),
@@ -42,6 +43,7 @@ def read_workers(
 ):
     return list_workers(
         db,
+        q=q,
         skill_id=skill_id,
         location_text=location_text,
         availability_status=availability_status,
@@ -51,7 +53,7 @@ def read_workers(
 
 
 @router.get("/{worker_profile_id}", response_model=WorkerProfileResponse)
-def read_worker(worker_profile_id: int, db: Session = Depends(get_db)):
+def read_worker_profile(worker_profile_id: int, db: Session = Depends(get_db)):
     profile = get_worker_profile_by_id(db, worker_profile_id)
     if profile is None:
         raise HTTPException(status_code=404, detail="Worker profile not found")

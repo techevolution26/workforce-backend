@@ -10,6 +10,7 @@ from app.models.user import User
 from app.models.worker_profile import WorkerProfile
 from app.schemas.assignment import AssignmentResponse
 from app.schemas.job import JobCreate, JobResponse, JobUpdate
+from app.schemas.worker import WorkerProfileResponse
 from app.services.assignments import create_assignment_request
 from app.services.employers import get_employer_profile_by_user_id
 from app.services.jobs import (
@@ -20,7 +21,7 @@ from app.services.jobs import (
     publish_job,
     update_job,
 )
-from app.services.workers import get_worker_profile_by_user_id
+from app.services.workers import get_worker_profile_by_user_id, list_workers
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -179,3 +180,39 @@ def assign_worker_to_job(
         return create_assignment_request(db, job, worker_profile)
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
+
+
+@router.get("/{job_id}/worker-candidates", response_model=list[WorkerProfileResponse])
+def read_worker_candidates(
+    job_id: int,
+    q: str | None = Query(default=None),
+    skill_id: int | None = Query(default=None),
+    location_text: str | None = Query(default=None),
+    availability_status: str | None = Query(default="available"),
+    limit: int = Query(default=10, ge=1, le=50),
+    offset: int = Query(default=0, ge=0),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    job = get_job_by_id(db, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job not found")
+
+    require_role(current_user, UserRole.EMPLOYER, UserRole.ADMIN)
+
+    employer_profile = get_employer_profile_by_user_id(db, current_user.id)
+    if current_user.role != UserRole.ADMIN:
+        if employer_profile is None:
+            raise HTTPException(status_code=404, detail="Employer profile not found")
+        if job.employer_profile_id != employer_profile.id:
+            raise HTTPException(status_code=403, detail="Not allowed")
+
+    return list_workers(
+        db,
+        q=q,
+        skill_id=skill_id,
+        location_text=location_text,
+        availability_status=availability_status,
+        limit=limit,
+        offset=offset,
+    )
